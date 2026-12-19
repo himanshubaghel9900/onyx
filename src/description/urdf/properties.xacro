@@ -16,6 +16,16 @@
   <!-- Wheel friction parameters -->
   <xacro:property name="mu1" value="1.0"/>
   <xacro:property name="mu2" value="0.6"/>
+  <!-- Wheel joint torque limit (N*m per wheel) -->
+  <xacro:property name="wheel_effort_limit" value="425.0"/>
+  <!-- Top speed limit (m/s) -->
+  <xacro:property name="max_linear_speed" value="2.0"/>
+  <!-- Derived wheel joint angular velocity limit (rad/s) -->
+  <xacro:property name="max_wheel_velocity" value="${max_linear_speed / wheel_radius}"/>
+  <!-- Rolling resistance coefficient on loose gravel (0.03 to 0.08) -->
+  <xacro:property name="rolling_resistance_coeff" value="0.05"/>
+  <!-- Derived rolling resistance torque per wheel (N*m) -->
+  <xacro:property name="wheel_joint_friction" value="${rolling_resistance_coeff * (robot_mass * 9.81 / 4.0) * wheel_radius}"/>
 
   <!-- Wheel dimensions and placement -->
   <xacro:property name="wheel_radius" value="0.2286"/>

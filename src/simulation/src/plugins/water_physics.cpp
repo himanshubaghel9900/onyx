@@ -34,6 +34,30 @@ bool IsFinitePositive(double _value)
 {
   return std::isfinite(_value) && _value > 0.0;
 }
+
+double WheelSubmergedVolume(
+  double _radius,
+  double _width,
+  double _wheelBottom,
+  double _waterBottom,
+  double _waterSurface)
+{
+  const double wheelTop = _wheelBottom + 2.0 * _radius;
+  const double submergedBottom = std::max(_wheelBottom, _waterBottom);
+  const double submergedTop = std::min(wheelTop, _waterSurface);
+  const double h = std::clamp(submergedTop - submergedBottom, 0.0, 2.0 * _radius);
+  if (h <= 0.0) {
+    return 0.0;
+  }
+  if (h >= 2.0 * _radius) {
+    return M_PI * _radius * _radius * _width;
+  }
+  const double d = _radius - h;
+  const double area =
+    _radius * _radius * std::acos(std::clamp(d / _radius, -1.0, 1.0)) -
+    d * std::sqrt(std::max(0.0, 2.0 * _radius * h - h * h));
+  return area * _width;
+}
 }
 
 void WaterPhysics::Configure(
@@ -63,6 +87,9 @@ void WaterPhysics::Configure(
   waterMaxX_ = SdfValue(_sdf, "water_max_x", waterMaxX_);
   waterMinY_ = SdfValue(_sdf, "water_min_y", waterMinY_);
   waterMaxY_ = SdfValue(_sdf, "water_max_y", waterMaxY_);
+  wheelRadius_ = SdfValue(_sdf, "wheel_radius", wheelRadius_);
+  wheelWidth_ = SdfValue(_sdf, "wheel_width", wheelWidth_);
+  wheelCount_ = SdfValue(_sdf, "wheel_count", wheelCount_);
   roverDimensions_.Set(
     SdfValue(_sdf, "rover_length", roverDimensions_.X()),
     SdfValue(_sdf, "rover_width", roverDimensions_.Y()),
@@ -81,6 +108,8 @@ void WaterPhysics::Configure(
     SdfValue(_sdf, "yaw_damping", rotationalDampingCoefficients_.Z()));
   quadraticDragCoefficient_ = SdfValue(
     _sdf, "quadratic_drag_coefficient", quadraticDragCoefficient_);
+  yawQuadraticDragCoefficient_ = SdfValue(
+    _sdf, "yaw_quadratic_drag", yawQuadraticDragCoefficient_);
 
   const bool validWaterRegion =
     std::isfinite(waterMinX_) && std::isfinite(waterMaxX_) &&
@@ -103,8 +132,12 @@ void WaterPhysics::Configure(
     rotationalDampingCoefficients_.Y() >= 0.0 &&
     rotationalDampingCoefficients_.Z() >= 0.0 &&
     std::isfinite(quadraticDragCoefficient_) &&
-    quadraticDragCoefficient_ >= 0.0;
+    quadraticDragCoefficient_ >= 0.0 &&
+    std::isfinite(yawQuadraticDragCoefficient_) &&
+    yawQuadraticDragCoefficient_ >= 0.0;
   if (!IsFinitePositive(waterDensity_) || !IsFinitePositive(gravity_) ||
+    !IsFinitePositive(wheelRadius_) || !IsFinitePositive(wheelWidth_) ||
+    wheelCount_ < 0 ||
     !IsFinitePositive(roverDimensions_.X()) ||
     !IsFinitePositive(roverDimensions_.Y()) ||
     !IsFinitePositive(roverDimensions_.Z()) || !validWaterRegion ||
@@ -199,15 +232,17 @@ bool WaterPhysics::ResolveRoverEntities(
 double WaterPhysics::WaterRegionFraction(
   const gz::math::Pose3d & _pose) const
 {
-  const double yaw = _pose.Rot().Yaw();
-  const double cosYaw = std::abs(std::cos(yaw));
-  const double sinYaw = std::abs(std::sin(yaw));
+  const auto worldX = _pose.Rot().RotateVector(gz::math::Vector3d::UnitX);
+  const auto worldY = _pose.Rot().RotateVector(gz::math::Vector3d::UnitY);
+  const auto worldZ = _pose.Rot().RotateVector(gz::math::Vector3d::UnitZ);
   const double halfX =
-    0.5 * (cosYaw * roverDimensions_.X() +
-    sinYaw * roverDimensions_.Y());
+    0.5 * (std::abs(worldX.X()) * roverDimensions_.X() +
+    std::abs(worldY.X()) * roverDimensions_.Y() +
+    std::abs(worldZ.X()) * roverDimensions_.Z());
   const double halfY =
-    0.5 * (sinYaw * roverDimensions_.X() +
-    cosYaw * roverDimensions_.Y());
+    0.5 * (std::abs(worldX.Y()) * roverDimensions_.X() +
+    std::abs(worldY.Y()) * roverDimensions_.Y() +
+    std::abs(worldZ.Y()) * roverDimensions_.Z());
   const double minX = _pose.Pos().X() - halfX;
   const double maxX = _pose.Pos().X() + halfX;
   const double minY = _pose.Pos().Y() - halfY;
@@ -247,39 +282,54 @@ void WaterPhysics::ApplyWaterForces(
   const double submergedHeight = std::max(
     0.0, submergedTop - submergedBottom);
   const double hullVerticalExtent = 2.0 * halfVerticalExtent;
-  if (submergedHeight <= 0.0 || hullVerticalExtent <= 0.0) {
+  const double submergedFraction = hullVerticalExtent > 0.0 ?
+    std::clamp(submergedHeight / hullVerticalExtent, 0.0, 1.0) : 0.0;
+  const double bodySubmergedVolume = roverDimensions_.X() *
+    roverDimensions_.Y() * roverDimensions_.Z() * submergedFraction;
+  const double wheelsSubmergedVolume = wheelCount_ * WheelSubmergedVolume(
+    wheelRadius_, wheelWidth_, _pose.Pos().Z(),
+    waterBottomHeight_, waterSurfaceHeight_);
+  submergedVolume_ =
+    (wheelsSubmergedVolume + bodySubmergedVolume) * _waterRegionFraction;
+  if (submergedVolume_ <= 0.0) {
     submergedVolume_ = 0.0;
     submergedFrontalArea_ = 0.0;
     centerOfBuoyancy_.Set(0.0, 0.0, 0.0);
     return;
   }
-
-  const double submergedFraction = std::clamp(
-    submergedHeight / hullVerticalExtent, 0.0, 1.0);
-  submergedVolume_ = roverDimensions_.X() * roverDimensions_.Y() *
-    roverDimensions_.Z() * submergedFraction * _waterRegionFraction;
+  const double wheelSubmergedHeight = std::clamp(
+    std::min(_pose.Pos().Z() + 2.0 * wheelRadius_, waterSurfaceHeight_) -
+    std::max(_pose.Pos().Z(), waterBottomHeight_),
+    0.0, 2.0 * wheelRadius_);
+  const double wheelSubmergedFraction =
+    wheelRadius_ > 0.0 ? wheelSubmergedHeight / (2.0 * wheelRadius_) : 0.0;
+  const double wheelFrontalAreaX =
+    0.5 * wheelCount_ * wheelWidth_ * wheelSubmergedHeight;
+  const double wheelFrontalAreaY =
+    0.5 * wheelCount_ * (2.0 * wheelRadius_) * wheelSubmergedHeight;
   submergedFrontalArea_ =
-    roverDimensions_.Y() * submergedHeight * _waterRegionFraction;
+    (roverDimensions_.Y() * submergedHeight + wheelFrontalAreaX) *
+    _waterRegionFraction;
 
   const gz::math::Vector3d localVelocity =
     rotation.RotateVectorReverse(_linearVelocity);
   const double frontalAreaX = submergedFrontalArea_;
   const double frontalAreaY =
-    roverDimensions_.X() * submergedHeight * _waterRegionFraction;
+    (roverDimensions_.X() * submergedHeight + wheelFrontalAreaY) *
+    _waterRegionFraction;
   const double verticalArea =
     roverDimensions_.X() * roverDimensions_.Y() * submergedFraction *
     _waterRegionFraction;
+  const double dragDepthScale =
+    std::max(submergedFraction, wheelSubmergedFraction) * _waterRegionFraction;
   const gz::math::Vector3d localDrag(
-    -linearDragCoefficients_.X() * localVelocity.X() *
-    _waterRegionFraction -
+    -linearDragCoefficients_.X() * localVelocity.X() * dragDepthScale -
     0.5 * waterDensity_ * quadraticDragCoefficient_ *
     frontalAreaX * std::abs(localVelocity.X()) * localVelocity.X(),
-    -linearDragCoefficients_.Y() * localVelocity.Y() *
-    _waterRegionFraction -
+    -linearDragCoefficients_.Y() * localVelocity.Y() * dragDepthScale -
     0.5 * waterDensity_ * quadraticDragCoefficient_ *
     frontalAreaY * std::abs(localVelocity.Y()) * localVelocity.Y(),
-    -linearDragCoefficients_.Z() * localVelocity.Z() *
-    _waterRegionFraction -
+    -linearDragCoefficients_.Z() * localVelocity.Z() * dragDepthScale -
     0.5 * waterDensity_ * quadraticDragCoefficient_ *
     verticalArea * std::abs(localVelocity.Z()) * localVelocity.Z());
   const gz::math::Vector3d forceWorld =
@@ -292,11 +342,13 @@ void WaterPhysics::ApplyWaterForces(
     rotation.RotateVectorReverse(_angularVelocity);
   const gz::math::Vector3d localTorque(
     -rotationalDampingCoefficients_.X() * localAngularVelocity.X() *
-    _waterRegionFraction,
+    dragDepthScale,
     -rotationalDampingCoefficients_.Y() * localAngularVelocity.Y() *
-    _waterRegionFraction,
+    dragDepthScale,
     -rotationalDampingCoefficients_.Z() * localAngularVelocity.Z() *
-    _waterRegionFraction);
+    dragDepthScale -
+    yawQuadraticDragCoefficient_ * dragDepthScale *
+    std::abs(localAngularVelocity.Z()) * localAngularVelocity.Z());
   const gz::math::Vector3d torqueWorld =
     rotation.RotateVector(localTorque);
 

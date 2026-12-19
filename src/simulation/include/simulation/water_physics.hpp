@@ -87,10 +87,19 @@ private:
   double waterMaxY_{-6.5};
 
 private:
+  double wheelRadius_{0.2286};
+
+private:
+  double wheelWidth_{0.12};
+
+private:
+  int wheelCount_{4};
+
+private:
   gz::math::Vector3d roverDimensions_{1.41, 0.7059, 0.3353};
 
 private:
-  gz::math::Vector3d hullCenter_{0.0, 0.0019, 0.1808};
+  gz::math::Vector3d hullCenter_{0.0, 0.0019, 0.4094};
 
 private:
   gz::math::Vector3d linearDragCoefficients_{150.0, 150.0, 1500.0};
@@ -99,7 +108,10 @@ private:
   gz::math::Vector3d rotationalDampingCoefficients_{100.0, 100.0, 40.0};
 
 private:
-  double quadraticDragCoefficient_{1.0};
+  double quadraticDragCoefficient_{1.35};
+
+private:
+  double yawQuadraticDragCoefficient_{24.0};
 
 private:
   gz::math::Vector3d centerOfBuoyancy_{0.0, 0.0, 0.0};

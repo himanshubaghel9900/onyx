@@ -1,0 +1,80 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="laser_target">
+    <static>true</static>
+    <!-- Oriented with disc faces normal to +X -->
+    <link name="target_link">
+      <!-- Outer 18 cm disc (radius 0.09 m) -->
+      <collision name="disc_18cm_collision">
+        <pose>0 0 0 0 1.5708 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.09</radius>
+            <length>0.01</length>
+          </cylinder>
+        </geometry>
+      </collision>
+      <visual name="disc_18cm_visual">
+        <pose>0 0 0 0 1.5708 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.09</radius>
+            <length>0.01</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.9 0.9 0.9 1</ambient>
+          <diffuse>0.95 0.95 0.95 1</diffuse>
+        </material>
+      </visual>
+
+      <!-- Middle 12 cm disc (radius 0.06 m), proud by 2 mm -->
+      <collision name="disc_12cm_collision">
+        <pose>0.002 0 0 0 1.5708 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.06</radius>
+            <length>0.01</length>
+          </cylinder>
+        </geometry>
+      </collision>
+      <visual name="disc_12cm_visual">
+        <pose>0.002 0 0 0 1.5708 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.06</radius>
+            <length>0.01</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.1 0.4 0.9 1</ambient>
+          <diffuse>0.1 0.45 1.0 1</diffuse>
+        </material>
+      </visual>
+
+      <!-- Inner 6 cm disc (radius 0.03 m), proud by 4 mm -->
+      <collision name="disc_6cm_collision">
+        <pose>0.004 0 0 0 1.5708 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.03</radius>
+            <length>0.01</length>
+          </cylinder>
+        </geometry>
+      </collision>
+      <visual name="disc_6cm_visual">
+        <pose>0.004 0 0 0 1.5708 0</pose>
+        <geometry>
+          <cylinder>
+            <radius>0.03</radius>
+            <length>0.01</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0.9 0.1 0.1 1</ambient>
+          <diffuse>1.0 0.1 0.1 1</diffuse>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

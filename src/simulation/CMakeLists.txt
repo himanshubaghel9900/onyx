@@ -8,7 +8,9 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_python REQUIRED)
 find_package(gz-plugin2 REQUIRED COMPONENTS register)
+find_package(gz-msgs10 REQUIRED)
 find_package(gz-sim8 REQUIRED)
+find_package(gz-transport13 REQUIRED)
 
 add_library(water_physics SHARED
   src/plugins/water_physics.cpp
@@ -23,10 +25,21 @@ target_link_libraries(water_physics PRIVATE
   gz-plugin2::register
 )
 
+add_library(sliding_door_controller SHARED
+  src/plugins/sliding_door_controller.cpp
+)
+target_compile_features(sliding_door_controller PUBLIC cxx_std_17)
+target_link_libraries(sliding_door_controller PRIVATE
+  gz-sim8::gz-sim8
+  gz-plugin2::register
+  gz-msgs10::gz-msgs10
+  gz-transport13::gz-transport13
+)
+
 ament_python_install_package(${PROJECT_NAME})
 
 install(
-  TARGETS water_physics
+  TARGETS water_physics sliding_door_controller
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin

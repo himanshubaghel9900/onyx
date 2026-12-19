@@ -114,6 +114,15 @@ def generate_launch_description():
         output='screen',
     )
 
+    door_command_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        arguments=[
+            '/sliding_door/cmd_vel@std_msgs/msg/Float64]gz.msgs.Double',
+        ],
+        output='screen',
+    )
+
     gps_visualizer = Node(
         package='simulation',
         executable='onyx_gps_visualizer',
@@ -154,6 +163,7 @@ def generate_launch_description():
         sensor_bridge,
         drive_command_bridge,
         turret_command_bridge,
+        door_command_bridge,
         gps_visualizer,
         rviz,
     ])
