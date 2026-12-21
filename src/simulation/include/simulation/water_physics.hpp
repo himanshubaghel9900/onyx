@@ -1,8 +1,11 @@
 #ifndef SIMULATION__WATER_PHYSICS_HPP_
 #define SIMULATION__WATER_PHYSICS_HPP_
 
+#include <cstddef>
 #include <memory>
 #include <string>
+#include <unordered_set>
+#include <vector>
 
 #include <gz/math/Pose3.hh>
 #include <gz/math/Vector3.hh>
@@ -29,7 +32,26 @@ public:
     gz::sim::EntityComponentManager & _ecm) override;
 
 private:
+  struct CachedLink
+  {
+    gz::sim::Entity link{gz::sim::kNullEntity};
+    std::vector<gz::sim::Entity> collisions;
+  };
+
+private:
   bool ResolveRoverEntities(
+    gz::sim::EntityComponentManager & _ecm);
+
+private:
+  void RebuildRoverCollisionCache(
+    gz::sim::EntityComponentManager & _ecm);
+
+private:
+  void RebuildOtherLinkCache(
+    gz::sim::EntityComponentManager & _ecm);
+
+private:
+  void ApplyBuoyancyToOtherLinks(
     gz::sim::EntityComponentManager & _ecm);
 
 private:
@@ -42,86 +64,81 @@ private:
     const gz::math::Pose3d & _pose,
     const gz::math::Vector3d & _linearVelocity,
     const gz::math::Vector3d & _angularVelocity,
-    double _waterRegionFraction);
+    double _waterRegionFraction,
+    double _dt);
+
+  // ---- rover identity ----
 
 private:
   gz::sim::Entity roverModelEntity_{gz::sim::kNullEntity};
-
-private:
   gz::sim::Entity roverBaseLinkEntity_{gz::sim::kNullEntity};
-
-private:
   std::string roverModelName_{"onyx"};
+  std::string roverBaseLinkName_{"base_link"};
+
+  // ---- caches ----
 
 private:
-  std::string roverBaseLinkName_{"base_link"};
+  std::vector<CachedLink> otherLinks_;
+  std::vector<gz::sim::Entity> roverCollisions_;
+  std::vector<std::string> excludedCollisionPrefixes_;
+  bool roverCollisionsCached_{false};
+  std::size_t lastEntityCount_{0};
+
+  // ---- log / state flags ----
 
 private:
   bool warnedWaitingForRover_{false};
-
-private:
+  bool reportedRoverResolved_{false};
+  bool velocityChecksEnabled_{false};
+  bool reportedWaterForces_{false};
+  bool warnedMeshBounds_{false};
   bool configured_{false};
+  std::unordered_set<gz::sim::Entity> reportedGenericBuoyancy_;
+
+  // ---- water ----
 
 private:
   double waterDensity_{1000.0};
-
-private:
   double gravity_{9.81};
-
-private:
   double waterSurfaceHeight_{0.4};
-
-private:
   double waterBottomHeight_{0.0};
-
-private:
   double waterMinX_{-7.4848};
-
-private:
   double waterMaxX_{-4.2848};
-
-private:
   double waterMinY_{-9.5};
-
-private:
   double waterMaxY_{-6.5};
 
-private:
-  double wheelRadius_{0.2286};
+  // ---- rover hull ----
 
 private:
-  double wheelWidth_{0.12};
-
-private:
-  int wheelCount_{4};
-
-private:
-  gz::math::Vector3d roverDimensions_{1.41, 0.7059, 0.3353};
-
-private:
+  gz::math::Vector3d roverDimensions_{1.41, 1.25, 0.3353};
   gz::math::Vector3d hullCenter_{0.0, 0.0019, 0.4094};
+  double roverBodyVolume_{0.007533757962};
+
+  // ---- drag ----
 
 private:
   gz::math::Vector3d linearDragCoefficients_{150.0, 150.0, 1500.0};
-
-private:
   gz::math::Vector3d rotationalDampingCoefficients_{100.0, 100.0, 40.0};
-
-private:
   double quadraticDragCoefficient_{1.35};
+  double yawQuadraticDragCoefficient_{24.0};
+
+  // ---- anti-bounce tuning ----
 
 private:
-  double yawQuadraticDragCoefficient_{24.0};
+  double buoyancyScale_{0.7};
+  double buoyancyRampTime_{0.3};
+  double buoyancyRamp_{0.0};
+  double heaveVolumeDamping_{500.0};
+  double otherLinearDamping_{300.0};
+  double otherAngularDamping_{100.0};
+
+  // ---- diagnostics ----
 
 private:
   gz::math::Vector3d centerOfBuoyancy_{0.0, 0.0, 0.0};
-
-private:
   double submergedVolume_{0.0};
-
-private:
   double submergedFrontalArea_{0.0};
 };
-}
+}  // namespace simulation
 
-#endif
+#endif  // SIMULATION__WATER_PHYSICS_HPP_

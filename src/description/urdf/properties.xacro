@@ -17,9 +17,9 @@
   <xacro:property name="mu1" value="1.0"/>
   <xacro:property name="mu2" value="0.6"/>
   <!-- Wheel joint torque limit (N*m per wheel) -->
-  <xacro:property name="wheel_effort_limit" value="425.0"/>
+  <xacro:property name="wheel_effort_limit" value="297.6"/>
   <!-- Top speed limit (m/s) -->
-  <xacro:property name="max_linear_speed" value="2.0"/>
+  <xacro:property name="max_linear_speed" value="2.5"/>
   <!-- Derived wheel joint angular velocity limit (rad/s) -->
   <xacro:property name="max_wheel_velocity" value="${max_linear_speed / wheel_radius}"/>
   <!-- Rolling resistance coefficient on loose gravel (0.03 to 0.08) -->

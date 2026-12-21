@@ -41,6 +41,7 @@
       <gravitational_acceleration>9.81</gravitational_acceleration>
       <water_surface_height>0.4</water_surface_height>
       <water_bottom_height>0.0</water_bottom_height>
+      <rover_body_volume>0.007533757962</rover_body_volume>
       <water_min_x>-7.4848</water_min_x>
       <water_max_x>-4.2848</water_max_x>
       <water_min_y>-9.5</water_min_y>
@@ -49,11 +50,11 @@
       <wheel_width>0.12</wheel_width>
       <wheel_count>4</wheel_count>
       <rover_length>1.41</rover_length>
-      <rover_width>0.7059</rover_width>
+      <rover_width>1.25</rover_width>
       <rover_height>0.3353</rover_height>
       <hull_center_x>0.0</hull_center_x>
       <hull_center_y>0.0019</hull_center_y>
-      <hull_center_z>0.4094</hull_center_z>
+      <hull_center_z>0.4</hull_center_z>
       <surge_damping>0.0</surge_damping>
       <sway_damping>0.0</sway_damping>
       <heave_damping>0.0</heave_damping>
@@ -177,11 +178,6 @@
       <pose>-9.7164 -2.1414 0.4 0 0 0</pose>
     </include>
 
-    <!-- Laser target discs extracted from Cylinder_042/043/044 in TeknofestTrackFinal.dae -->
-    <include>
-      <uri>model://laser_target</uri>
-      <name>laser_target</name>
-      <pose>10.530 6.047 2.283 0 0 3.14159</pose>
-    </include>
+  
    </world>
 </sdf>
